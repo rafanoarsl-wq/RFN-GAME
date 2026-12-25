@@ -1,0 +1,15 @@
+
+services:
+  - type: web
+    name: rfn-studio-rbxm-uploader
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: ROBLOX_API_KEY
+        sync: false
+      - key: UPLOAD_PASSWORD
+        sync: fals
+        e
