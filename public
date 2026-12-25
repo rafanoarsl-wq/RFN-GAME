@@ -1,0 +1,176 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RFN STUDIO RBXM UPLOADER</title>
+<style>
+body {
+  background:#0b1220;
+  color:white;
+  font-family:Arial;
+  padding:15px;
+}
+main {
+  max-width:500px;
+  margin:auto;
+  background:#142139;
+  padding:20px;
+  border-radius:15px;
+}
+h2 {color:#79adff}
+input,textarea,button {
+  width:100%;
+  padding:12px;
+  margin:7px 0;
+  box-sizing:border-box;
+  border-radius:8px;
+}
+input,textarea {
+  background:#091321;
+  color:white;
+  border:1px solid #385477;
+}
+button {
+  background:#2878e8;
+  color:white;
+  border:0;
+  font-weight:bold;
+}
+#status {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  background:#091321;
+  padding:12px;
+  border-radius:8px;
+}
+</style>
+</head>
+<body>
+<main>
+<h2>RFN STUDIO</h2>
+<b>RBXM UPLOADER V2</b>
+
+<p>Password uploader</p>
+<input id="password" type="password">
+
+<p>Nama model</p>
+<input id="name" placeholder="Mixer Pearl">
+
+<p>Deskripsi</p>
+<textarea id="description"></textarea>
+
+<p>Roblox User ID</p>
+<input id="userId" inputmode="numeric">
+
+<p>File RBXM</p>
+<input id="file" type="file" accept=".rbxm">
+
+<button id="upload">UPLOAD KE ROBLOX</button>
+
+<div id="status">Status: siap.</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+$("file").onchange = () => {
+  const f = $("file").files[0];
+  if (f && !$("name").value) {
+    $("name").value = f.name.replace(/\.rbxm$/i, "");
+  }
+};
+
+$("upload").onclick = async () => {
+  const file = $("file").files[0];
+  const password = $("password").value;
+  const name = $("name").value.trim();
+  const userId = $("userId").value.trim();
+
+  if (!file || !password || !name || !userId) {
+    $("status").textContent = "Lengkapi semua kolom.";
+    return;
+  }
+
+  if (!/^\d+$/.test(userId)) {
+    $("status").textContent = "User ID harus angka.";
+    return;
+  }
+
+  if (!file.name.toLowerCase().endsWith(".rbxm")) {
+    $("status").textContent = "Pilih file RBXM.";
+    return;
+  }
+
+  if (file.size > 20 * 1024 * 1024) {
+    $("status").textContent = "File maksimal 20 MB.";
+    return;
+  }
+
+  const form = new FormData();
+  form.append("displayName", name);
+  form.append("description", $("description").value);
+  form.append("userId", userId);
+  form.append("fileContent", file);
+
+  $("upload").disabled = true;
+  $("status").textContent = "Mengirim file...";
+
+  try {
+    const response = await fetch("/api/upload", {
+      method: "POST",
+      headers: { "x-upload-password": password },
+      body: form
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) throw new Error(data.error);
+
+    $("status").textContent =
+      data.message + "\nOperation ID: " + data.operationId;
+
+    if (data.operationId) {
+      await checkStatus(data.operationId, password);
+    }
+
+  } catch (error) {
+    $("status").textContent = "Gagal: " + error.message;
+  } finally {
+    $("upload").disabled = false;
+  }
+};
+
+async function checkStatus(id, password) {
+  for (let i = 0; i < 8; i++) {
+    await new Promise(resolve => setTimeout(resolve, 2500));
+
+    const response = await fetch(
+      "/api/status/" + encodeURIComponent(id),
+      { headers: { "x-upload-password": password } }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      $("status").textContent += "\n" + data.error;
+      return;
+    }
+
+    if (data.done) {
+      const assetId = data.response?.assetId;
+
+      $("status").textContent += assetId
+        ? "\nUPLOAD SELESAI! Asset ID: " + assetId
+        : "\nProses selesai. Periksa My Packages.";
+
+      return;
+    }
+
+    $("status").textContent += "\nRoblox masih memproses...";
+  }
+}
+</script>
+</body>
+</html>
